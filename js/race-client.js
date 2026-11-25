@@ -1,0 +1,187 @@
+import { generateSquare } from './maze.js';
+import { RACE_SIZES } from './race-rules.js';
+
+const $ = selector => document.querySelector(selector);
+
+export class RaceClient {
+  constructor(renderer, onLeave, onFinish = () => {}) {
+    this.renderer = renderer;
+    this.onLeave = onLeave;
+    this.onFinish = onFinish;
+    this.active = false;
+    this.state = null;
+    $('#open-race').onclick = () => $('#race-setup').showModal();
+    $('#race-create').onclick = () => this.connect({ type: 'create', rules: this.rules() });
+    $('#race-join').onsubmit = event => {
+      event.preventDefault();
+      this.connect({ type: 'join', code: $('#join-code').value });
+    };
+    $('#race-start').onclick = () => this.send({ type: 'start' });
+    $('#race-leave').onclick = () => this.leave();
+    $('#race-rules').onchange = () => {
+      if (this.state?.host === this.id && this.state.phase === 'lobby') this.send({ type: 'rules', rules: this.rules() });
+    };
+  }
+
+  rules() {
+    return { size: $('#race-size').value, mode: $('#race-mode').value,
+      preview: Number($('#race-preview').value), limit: Number($('#race-limit').value) };
+  }
+
+  error(message) {
+    for (const id of ['race-error', 'race-inline-error']) {
+      const el = $(`#${id}`);
+      el.textContent = message;
+      el.hidden = !message;
+    }
+  }
+
+  connect(request) {
+    if (this.active) return;
+    if (request.type === 'create' && ![...$('#race-rules').querySelectorAll('input')].every(input => input.reportValidity())) return;
+    this.error('');
+    this.active = true;
+    $('#run-record').textContent = '';
+    $('#race-status').textContent = 'Connecting…';
+    this.lockSolo(true);
+    const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/race`);
+    const timeout = setTimeout(() => {
+      if (!this.state && this.ws === ws) {
+        this.leave();
+        this.error('Connection timed out. Run the race server and try again.');
+      }
+    }, 8000);
+    ws.onopen = () => this.send(request);
+    ws.onmessage = event => {
+      if (this.ws !== ws) return;
+      let msg;
+      try { msg = JSON.parse(event.data); }
+      catch { this.leave(); this.error('Invalid response from race server.'); return; }
+      if (msg.type === 'hello') this.id = msg.id;
+      if (msg.type === 'state') {
+        clearTimeout(timeout);
+        this.receive(msg.state);
+      }
+      if (msg.type === 'error') {
+        if (!this.state) this.leave();
+        this.error(msg.message);
+      }
+      if (msg.type === 'closed') { this.leave(); this.error(msg.message); }
+    };
+    ws.onclose = () => {
+      clearTimeout(timeout);
+      if (this.ws !== ws) return;
+      this.leave();
+      this.error('Disconnected. The race ended; create or join a new room.');
+    };
+    ws.onerror = () => {
+      if (this.ws === ws) this.error('Cannot connect. Races require the Node server (npm start).');
+    };
+  }
+
+  send(message) {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message));
+  }
+
+  lockSolo(locked) {
+    document.body.classList.toggle('in-race', locked);
+    for (const id of ['restart', 'new', 'race-create', 'join-code']) $(`#${id}`).disabled = locked;
+    $('#race-join button').disabled = locked;
+    $('#race-leave').disabled = false;
+    $('#race-controls').hidden = !locked;
+    $('#race-panel').hidden = !locked;
+    $('#open-race').textContent = locked ? 'Race rules' : 'Race a friend';
+  }
+
+  leave() {
+    const ws = this.ws;
+    this.ws = null;
+    ws?.close();
+    this.active = false;
+    this.state = null;
+    this.seed = null;
+    this.previous = null;
+    this.renderer.opponent = null;
+    $('#race-entry').hidden = false;
+    $('#race-room').hidden = true;
+    $('#race-rules').disabled = false;
+    $('#race-cover').hidden = true;
+    $('#canvas').style.visibility = '';
+    $('#race-status').textContent = '';
+    this.lockSolo(false);
+    for (const button of document.querySelectorAll('#dpad button')) button.disabled = false;
+    this.onLeave();
+  }
+
+  receive(state) {
+    const joined = !this.state;
+    const justFinished = state.phase === 'finished' && this.state?.phase !== 'finished';
+    this.state = state;
+    if (justFinished) this.onFinish(state, this.id);
+    // Anchor server time to a monotonic browser clock for shared countdowns.
+    this.serverAt = state.serverNow;
+    this.localAt = performance.now();
+    $('#race-entry').hidden = true;
+    $('#race-room').hidden = false;
+    $('#room-code').textContent = state.code;
+    $('#race-players').textContent = `${state.players.length}/2 players · ${state.host === this.id ? 'you host' : 'friend hosts'}`;
+    $('#race-rules').disabled = state.host !== this.id || state.phase !== 'lobby';
+    for (const key of ['size', 'mode', 'preview', 'limit']) $(`#race-${key}`).value = state.rules[key];
+    $('#race-start').hidden = state.host !== this.id;
+    $('#race-start').disabled = state.phase !== 'lobby' || state.players.length !== 2;
+    if (joined) $('#race-setup').close();
+    this.error('');
+    if (state.seed && state.seed !== this.seed) {
+      this.seed = state.seed;
+      const n = RACE_SIZES[state.rules.size];
+      this.renderer.setModel(generateSquare(n, n, state.seed));
+      this.previous = null;
+    }
+    const me = state.players.find(p => p.id === this.id);
+    if (state.seed && me) {
+      if (!this.previous || me.resets !== this.previous.resets) this.renderer.resetTrail(me);
+      else if (me.x !== this.previous.x || me.y !== this.previous.y) this.renderer.setPlayer(me, false);
+      this.previous = me;
+      this.renderer.opponent = state.players.find(p => p.id !== this.id) || null;
+      this.renderer.draw();
+    }
+    this.tick();
+  }
+
+  move(dir) {
+    if (this.state?.phase === 'racing') this.send({ type: 'move', dir });
+  }
+
+  tick() {
+    if (!this.active) return;
+    const s = this.state;
+    const now = this.serverAt + performance.now() - this.localAt;
+    let text = 'Connecting…';
+    let covered = true;
+    if (s) {
+      if (s.phase === 'lobby') text = s.players.length === 2 ? 'Both players joined. Host can start.' : 'Share the code with a friend.';
+      else if (s.phase === 'countdown') text = `Get ready · ${Math.max(0, Math.ceil((s.revealAt - now) / 1000))}`;
+      else if (s.phase === 'preview') {
+        text = `Preview — movement locked · ${Math.max(0, Math.ceil((s.startAt - now) / 1000))}s`;
+        covered = false;
+      } else if (s.phase === 'racing') {
+        text = s.endAt ? `Race! ${Math.max(0, (s.endAt - now) / 1000).toFixed(1)}s left` : 'Race! Reach the green exit.';
+        covered = false;
+      } else {
+        text = s.winner ? `${s.winner === this.id ? 'You win!' : 'Your friend wins!'} Leave to play again.` : s.reason;
+        covered = !s.seed;
+      }
+      const me = s.players.find(p => p.id === this.id);
+      const opponent = s.players.find(p => p.id !== this.id);
+      const elapsed = s.startAt ? Math.max(0, ((s.finishedAt ?? now) - s.startAt) / 1000) : 0;
+      $('#stats').textContent = `${me?.moves ?? 0} moves · ${elapsed.toFixed(1)}s`;
+      $('#msg').hidden = false;
+      $('#msg').textContent = `orange: you · blue: friend${opponent ? ` (${opponent.moves} moves)` : ''}${me?.resets ? ` · ${me.resets} resets` : ''}`;
+    }
+    if ($('#race-status').textContent !== text) $('#race-status').textContent = text;
+    $('#race-cover-text').textContent = text;
+    $('#race-cover').hidden = !covered;
+    $('#canvas').style.visibility = covered ? 'hidden' : '';
+    for (const button of document.querySelectorAll('#dpad button')) button.disabled = s?.phase !== 'racing';
+  }
+}

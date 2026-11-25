@@ -1,0 +1,10 @@
+# Only send files needed by the production image to the builder.
+**
+!package.json
+!package-lock.json
+!server.mjs
+!index.html
+!css/
+!css/**
+!js/
+!js/**

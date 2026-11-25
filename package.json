@@ -1,0 +1,10 @@
+{
+  "name": "mazes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node tests/maze.test.mjs && node --test tests/race.test.mjs tests/server.test.mjs tests/history.test.mjs"
+  },
+  "dependencies": { "ws": "^8.18.3" }
+}

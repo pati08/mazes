@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mazes</title>
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <header class="app-header">
+    <h1><a href="#/">mazes</a></h1>
+    <div class="header-actions">
+      <button id="open-race" type="button" aria-haspopup="dialog">Race a friend</button>
+      <button id="open-history" type="button" aria-haspopup="dialog">History</button>
+    </div>
+  </header>
+
+  <main>
+    <canvas id="canvas"></canvas>
+    <div id="race-cover" hidden><p id="race-cover-text"></p></div>
+  </main>
+
+  <aside aria-label="Maze controls">
+    <section class="solo-control">
+      <div class="maze-options">
+        <label>Mode <select id="solo-mode"></select></label>
+        <label>Size <select id="solo-size"></select></label>
+      </div>
+      <p class="maze-meta dim"><span id="dims"></span><span id="seed"></span></p>
+    </section>
+
+    <section id="race-panel" hidden aria-label="Race room">
+      <div id="race-room" hidden>
+        <p>Code <strong id="room-code"></strong> <span id="race-players" class="dim"></span></p>
+      </div>
+      <div id="race-controls" hidden>
+        <button id="race-start" disabled>Start race</button>
+        <button id="race-leave">Leave</button>
+      </div>
+      <p id="race-status" role="status"></p>
+    </section>
+    <p id="race-inline-error" class="race-error" role="alert" hidden></p>
+
+    <section class="run-controls" aria-label="Current run">
+      <p id="stats">0 moves · 0.0s</p>
+      <p id="msg" class="dim" hidden></p>
+      <p id="run-record" class="record-message" role="status"></p>
+      <div class="play-buttons">
+        <div id="dpad" aria-label="Move">
+          <button data-dir="N" aria-label="Move up">↑</button>
+          <button data-dir="W" aria-label="Move left">←</button>
+          <button data-dir="S" aria-label="Move down">↓</button>
+          <button data-dir="E" aria-label="Move right">→</button>
+        </div>
+        <div id="actions">
+          <button id="restart">Restart</button>
+          <button id="new">New maze</button>
+          <button id="fit">Fit</button>
+        </div>
+      </div>
+      <p class="dim keyboard-hint">Arrow keys / WASD to move · Space for a new maze</p>
+    </section>
+  </aside>
+</div>
+
+<dialog id="race-setup" aria-labelledby="race-title">
+  <header class="dialog-heading">
+    <h2 id="race-title">Race a friend</h2>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </header>
+  <div class="race-setup-body">
+      <div id="race-entry">
+        <form id="race-join">
+          <label for="join-code">join code</label>
+          <div class="join-row"><input id="join-code" maxlength="6" pattern="[A-Za-z2-9]{6}" required autocomplete="off" autocapitalize="characters" placeholder="ABC234"><button>join</button></div>
+        </form>
+      </div>
+      <fieldset id="race-rules">
+        <legend>host rules</legend>
+        <label>size <select id="race-size">
+          <option>tiny</option><option selected>mini</option><option>small</option><option>medium</option><option>large</option><option>huge</option><option>giant</option><option>mega</option>
+        </select></label>
+        <label>mode <select id="race-mode"><option>square</option><option>faultless</option></select></label>
+        <label>preview seconds <input id="race-preview" type="number" min="0" max="60" step="1" value="5"></label>
+        <label>time limit seconds <input id="race-limit" type="number" min="0" max="3600" step="1" value="0"></label>
+        <p class="dim">Preview: 0 = none. Time limit: 0 = unlimited. Faultless resets on wall hits or backtracking; the race clock keeps running.</p>
+      </fieldset>
+      <button id="race-create" class="primary">Create race</button>
+      <p id="race-error" class="race-error" role="alert" hidden></p>
+  </div>
+</dialog>
+
+<dialog id="history" aria-labelledby="history-title">
+  <header class="dialog-heading">
+    <div>
+      <h2 id="history-title">Run history</h2>
+      <p class="dim">Saved in this browser. Opening history doesn’t pause a run.</p>
+    </div>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </header>
+  <div class="history-filters">
+    <label>Activity <select id="history-kind"><option value="solo">Solo solves</option><option value="race">Race results</option></select></label>
+    <label>Mode <select id="history-mode"><option value="">All modes</option><option>square</option><option>faultless</option></select></label>
+    <label>Size <select id="history-size"><option value="">All sizes</option></select></label>
+  </div>
+  <p id="history-storage" class="dim" role="status" hidden>Browser storage is unavailable. Some results may not be saved after you close this page.</p>
+  <p id="history-summary" role="status"></p>
+  <p id="history-records" class="dim" hidden></p>
+  <figure id="history-figure" hidden>
+    <label>Chart <select id="history-metric"><option value="time">Solve time</option><option value="moves">Moves</option><option value="efficiency">Route efficiency</option></select></label>
+    <svg id="history-chart" viewBox="0 0 540 184" role="img" aria-label="Run history chart"></svg>
+    <figcaption id="history-caption" class="dim"></figcaption>
+  </figure>
+  <ol id="history-list" aria-label="Runs, newest first"></ol>
+  <button id="history-more" type="button" hidden>Show older results</button>
+</dialog>
+
+<script type="module" src="./js/game.js"></script>
+</body>
+</html>
