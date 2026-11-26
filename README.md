@@ -34,7 +34,8 @@ docker run --rm -p 8931:8931 mazes:local
 
 In CI, run `npm ci && npm test` before building. Tag the image with the commit
 SHA, push it to your registry, and deploy that tag. The image runs as a non-root
-user and checks HTTP readiness on `PORT` (default `8931`).
+user and checks HTTP readiness on `PORT` (default `8931`). On Cloud Run, the
+server uses the `PORT` value supplied by the platform.
 
 Run one replica: race rooms live in that process and are lost on container
 replacement. If deploying behind an HTTPS reverse proxy, preserve the original
