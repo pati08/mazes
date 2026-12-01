@@ -4,8 +4,8 @@ import { generateSquare, N, E, S, W } from './maze.js';
 import { dailySeed, randomSeed } from './rng.js';
 import { MazeRenderer } from './render.js';
 import { RaceClient } from './race-client.js';
-import { RunHistory, shortestRoute, efficiency, raceResult } from './history.js';
-import { attachHistory, bestLabel } from './history-view.js';
+import { RunHistory, shortestRoute, efficiency, speed, raceResult } from './history.js';
+import { attachHistory, bestLabel, formatEffectiveMoves } from './history-view.js';
 
 // Ordered smallest -> biggest; drives the bigger/smaller links.
 const SIZES = [
@@ -128,7 +128,7 @@ class Game {
       mode: this.mode, size: this.size, seed: this.seed, ms: this.finishedMs,
       moves: this.moves, shortest: shortestRoute(this.model), wallHits: this.wallHits, resets: this.resets,
     });
-    this.msg = `Solved · ${efficiency(entry).toFixed(1)}% efficient`;
+    this.msg = `Solved · ${formatEffectiveMoves(speed(entry))} · ${efficiency(entry).toFixed(1)}% efficient`;
     $('#run-record').textContent = bestLabel(entry);
     refreshHistoryView();
   }

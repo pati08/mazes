@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateSquare, N, E, S, W } from '../js/maze.js';
-import { shortestRoute, efficiency, raceResult, HISTORY_KEY, RunHistory } from '../js/history.js';
+import { shortestRoute, efficiency, speed, raceResult, HISTORY_KEY, RunHistory } from '../js/history.js';
+import { bestLabel, formatEffectiveMoves } from '../js/history-view.js';
 
 const run = { id: 'a', kind: 'solo', mode: 'square', size: 'tiny', seed: 'abc', at: 1000,
   ms: 4500, moves: 20, shortest: 14, resets: 0, wallHits: 2 };
@@ -21,14 +22,28 @@ test('shortest route follows open in-bounds edges and efficiency accounts for ex
   assert.equal(efficiency({ shortest: 3, moves: 4 }), 75);
 });
 
+test('effective moves per second weights movement rate by route efficiency', () => {
+  assert.equal(speed({ ...run, ms: 2000 }), (20 / 2) * 0.7);
+  assert.equal(speed({ ...run, ms: 2000, moves: 30 }), 7);
+  assert.equal(speed({ ...run, ms: 0 }), null);
+});
+
+test('effective moves per second is named consistently in results and badges', () => {
+  assert.equal(formatEffectiveMoves(speed({ ...run, ms: 2000 })), '7.00 effective moves per second');
+  assert.equal(formatEffectiveMoves(null), '—');
+  assert.match(bestLabel({ ...run, best: { speed: true } }), /effective moves per second/);
+});
+
 test('personal bests compare different seeds but not different sizes or modes', () => {
   const storage = memory();
   const history = new RunHistory(() => storage);
-  assert.deepEqual(history.add(run).best, { baseline: true, time: false, moves: false });
+  assert.deepEqual(history.add(run).best, { baseline: true, speed: false, time: false, moves: false });
   const next = (id, fields) => history.add({ ...run, id, at: 2000, seed: 'other', ...fields }).best;
-  assert.deepEqual(next('b', {}), { baseline: false, time: false, moves: false });
-  assert.deepEqual(next('c', { ms: 4000, moves: 22 }), { baseline: false, time: true, moves: false });
-  assert.deepEqual(next('d', { moves: 18 }), { baseline: false, time: false, moves: true });
+  assert.deepEqual(next('b', {}), { baseline: false, speed: false, time: false, moves: false });
+  assert.deepEqual(next('c', { ms: 4000, moves: 22 }), { baseline: false, speed: true, time: true, moves: false });
+  assert.deepEqual(next('d', { moves: 18 }), { baseline: false, speed: false, time: false, moves: true });
+  assert.deepEqual(next('g', { ms: 5000, shortest: 20, moves: 24 }), { baseline: false, speed: true, time: false, moves: false });
+  assert.equal(next('h', { ms: 0 }).speed, false);
   assert.equal(next('e', { mode: 'faultless' }).baseline, true);
   assert.equal(next('f', { size: 'mini' }).baseline, true);
 });
@@ -39,7 +54,7 @@ test('old per-seed badges are recalculated without discarding runs', () => {
   storage.setItem(HISTORY_KEY, JSON.stringify([later, run]));
   const history = new RunHistory(() => storage);
   assert.deepEqual(history.entries.map(entry => entry.id), ['a', 'b']);
-  assert.deepEqual(history.entries[1].best, { baseline: false, time: true, moves: false });
+  assert.deepEqual(history.entries[1].best, { baseline: false, speed: true, time: true, moves: false });
 });
 
 test('history persists, merges newer writes and deduplicates by id', () => {

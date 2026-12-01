@@ -1,11 +1,14 @@
-import { efficiency, HISTORY_KEY } from './history.js';
+import { efficiency, speed, HISTORY_KEY } from './history.js';
 
 const $ = selector => document.querySelector(selector);
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const seconds = ms => `${(ms / 1000).toFixed(2)}s`;
 const percent = value => `${value.toFixed(1)}%`;
+const effectiveMovesLabel = 'Effective moves per second';
+export const formatEffectiveMoves = value => value === null ? '—' : `${value.toFixed(2)} ${effectiveMovesLabel.toLowerCase()}`;
 const metrics = {
+  speed: { label: effectiveMovesLabel, value: speed, format: value => `${value.toFixed(2)} moves/s` },
   time: { label: 'Solve time', value: run => run.ms, format: seconds },
   moves: { label: 'Moves', value: run => run.moves, format: value => value.toLocaleString() },
   efficiency: { label: 'Route efficiency', value: efficiency, format: percent },
@@ -14,9 +17,9 @@ const metrics = {
 export function bestLabel(run) {
   const { best, size, mode } = run;
   const category = `${size} ${mode}`;
-  if (best?.time && best.moves) return `New personal best (${category}): time and moves!`;
-  if (best?.time) return `New personal best (${category}): time!`;
-  if (best?.moves) return `New personal best (${category}): moves!`;
+  const improved = ['speed', 'time', 'moves'].filter(metric => best?.[metric])
+    .map(metric => metric === 'speed' ? effectiveMovesLabel.toLowerCase() : metric);
+  if (improved.length) return `New personal best (${category}): ${improved.join(', ')}!`;
   return best?.baseline ? `First ${category} solve — baseline set.` : '';
 }
 
@@ -62,8 +65,8 @@ function runRow(run) {
   meta.className = 'dim';
   meta.textContent = `${date.format(run.at)} · ${run.size} ${run.mode} · seed ${run.seed}`;
   if (run.kind === 'solo') {
-    title.textContent = `${seconds(run.ms)} · ${run.moves} moves · ${percent(efficiency(run))} efficient`;
-    detail.textContent = `Shortest route: ${run.shortest} moves · ${run.wallHits} wall hits · ${run.resets} resets`;
+    title.textContent = `${formatEffectiveMoves(speed(run))} · ${seconds(run.ms)} · ${run.moves} moves`;
+    detail.textContent = `${percent(efficiency(run))} efficient · Shortest route: ${run.shortest} moves · ${run.wallHits} wall hits · ${run.resets} resets`;
     const record = bestLabel(run);
     if (record && !run.best.baseline) {
       const badge = document.createElement('span');
@@ -100,11 +103,20 @@ export function attachHistory(history, sizes, currentRun) {
     const records = $('#history-records');
     records.hidden = !isSolo || !count || !size.value || !mode.value;
     if (!records.hidden) {
-      const best = runs.reduce((best, run) => ({ ms: Math.min(best.ms, run.ms), moves: Math.min(best.moves, run.moves) }), runs[0]);
-      records.textContent = `Personal bests · ${seconds(best.ms)} · ${best.moves} moves`;
+      const best = runs.reduce((best, run) => ({
+        speed: Math.max(best.speed, speed(run) ?? 0), ms: Math.min(best.ms, run.ms), moves: Math.min(best.moves, run.moves),
+      }), { speed: 0, ms: Infinity, moves: Infinity });
+      records.textContent = `Personal bests · ${formatEffectiveMoves(best.speed || null)} · ${seconds(best.ms)} · ${best.moves} moves`;
     }
     $('#history-figure').hidden = !isSolo || !count;
-    if (isSolo && count) drawChart(runs.slice(-100), metrics[metric.value]);
+    const selectedMetric = metrics[metric.value];
+    $('#history-speed-note').hidden = metric.value !== 'speed';
+    if (isSolo && count) {
+      const plottable = runs.filter(run => selectedMetric.value(run) !== null).slice(-100);
+      $('#history-chart').hidden = !plottable.length;
+      if (plottable.length) drawChart(plottable, selectedMetric);
+      else $('#history-caption').textContent = 'No timed solves to calculate effective moves per second yet.';
+    }
     $('#history-list').replaceChildren(...runs.slice(-limit).reverse().map(runRow));
     more.hidden = count <= limit;
   }

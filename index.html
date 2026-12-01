@@ -111,9 +111,12 @@
   <p id="history-summary" role="status"></p>
   <p id="history-records" class="dim" hidden></p>
   <figure id="history-figure" hidden>
-    <label>Chart <select id="history-metric"><option value="time">Solve time</option><option value="moves">Moves</option><option value="efficiency">Route efficiency</option></select></label>
+    <label>Chart <select id="history-metric"><option value="speed">Effective moves per second</option><option value="time">Solve time</option><option value="moves">Moves</option><option value="efficiency">Route efficiency</option></select></label>
     <svg id="history-chart" viewBox="0 0 540 184" role="img" aria-label="Run history chart"></svg>
-    <figcaption id="history-caption" class="dim"></figcaption>
+    <figcaption class="dim">
+      <span id="history-caption"></span>
+      <span id="history-speed-note">Effective moves per second = moves per second × route efficiency (0–1).</span>
+    </figcaption>
   </figure>
   <ol id="history-list" aria-label="Runs, newest first"></ol>
   <button id="history-more" type="button" hidden>Show older results</button>

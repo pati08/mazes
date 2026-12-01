@@ -27,6 +27,9 @@ export function shortestRoute(model) {
 
 export const efficiency = run => 100 * run.shortest / run.moves;
 
+// Moves per second × (shortest / moves) simplifies to shortest moves per second.
+export const speed = run => run.ms > 0 ? run.shortest / (run.ms / 1000) : null;
+
 function rankEntries(entries) {
   const records = new Map();
   // Recompute historical badges, including runs saved with the old per-seed rules.
@@ -34,12 +37,15 @@ function rankEntries(entries) {
     if (run.kind !== 'solo') return run;
     const category = JSON.stringify([run.size, run.mode]);
     const previous = records.get(category);
+    const pace = speed(run);
     records.set(category, {
+      speed: Math.max(previous?.speed ?? 0, pace ?? 0),
       ms: Math.min(previous?.ms ?? Infinity, run.ms),
       moves: Math.min(previous?.moves ?? Infinity, run.moves),
     });
     return { ...run, best: {
       baseline: !previous,
+      speed: previous?.speed > 0 && pace !== null && pace > previous.speed,
       time: !!previous && run.ms < previous.ms,
       moves: !!previous && run.moves < previous.moves,
     } };

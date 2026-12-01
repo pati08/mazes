@@ -84,8 +84,11 @@ large-scale matchmaking service.
 
 ## History and personal bests
 
-Open **History** in the top bar for charts of solve time, moves, and route
-efficiency over time. History opens to your current size and mode, and includes
+Open **History** in the top bar to chart effective moves per second, solve time,
+moves, or route efficiency. The default chart is **effective moves per second**:
+moves per second × route efficiency (as a fraction from 0 to 1). This equals
+shortest-route moves per second, so extra steps never increase the score.
+Existing timed solves are included. History opens to your current size and mode, and includes
 all seeds in that category. Use the filters to see other categories or an overall
 view. The chart shows the latest 100 matching solves, and older runs remain in the
 list. Each solve also
@@ -94,8 +97,9 @@ divided by actual moves. For solo solves, time starts with the first movement
 input and both time and moves keep accumulating through faultless resets.
 
 Personal bests compare completed solo solves of the same size and mode, across all
-seeds. The first solve in each category sets a baseline; a strictly faster solve
-or a solve with fewer moves earns a new best. Existing runs count toward these
+seeds. The first solve in each category sets a baseline. Higher effective moves
+per second, lower solve time, and fewer moves are separate personal bests.
+Existing runs count toward these
 records automatically. Race wins, losses, and timeouts appear separately; canceled
 races and unfinished solo runs aren't recorded.
 
