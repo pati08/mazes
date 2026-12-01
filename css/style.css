@@ -57,6 +57,34 @@ main { grid-area: maze; position: relative; min-width: 0; min-height: 0; overflo
   text-align: center;
 }
 
+#race-countdown {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(16rem, calc(100% - 1.5rem));
+  padding: 0.85rem 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  border-radius: 0.85rem;
+  background: #122946;
+  color: #fff;
+  box-shadow: 0 0.3rem 1.1rem rgb(18 41 70 / 28%);
+  text-align: center;
+  pointer-events: none;
+}
+#race-countdown[data-phase='preview'] {
+  inset: 0.65rem 0.65rem auto auto;
+  transform: none;
+  width: min(10rem, calc(100% - 1.3rem));
+  padding: 0.55rem 0.75rem;
+}
+#race-countdown-label { color: #9fe6ff; font-size: 0.8rem; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; }
+#race-countdown-number { font-size: clamp(2.75rem, 8vmin, 4.5rem); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+#race-countdown[data-phase='preview'] #race-countdown-number { font-size: clamp(2.25rem, 6vmin, 3.5rem); }
+#race-countdown-detail { color: #d8e8fa; font-size: 0.75rem; }
+.countdown-track { height: 0.3rem; background: #385474; border-radius: 1rem; overflow: hidden; margin-top: 0.2rem; }
+#race-countdown-progress { height: 100%; background: #9fe6ff; transform-origin: left; }
+
 button, input, select {
   font: inherit;
   min-width: 0;
@@ -79,9 +107,10 @@ button:disabled { cursor: default; opacity: 0.55; }
 .maze-meta { display: flex; gap: 0.45rem; margin-top: 0.3rem; }
 #dims { flex: none; font-variant-numeric: tabular-nums; }
 #seed { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.in-race .solo-control, .in-race #new, .in-race #restart, .in-race #race-create { display: none; }
+.in-race .solo-control, .in-race #new, .in-race #restart, .in-race #race-create, .in-race .solo-shortcut { display: none; }
 .in-race h1 a { pointer-events: none; }
 #race-panel, .run-controls { display: grid; gap: 0.35rem; }
+#race-controls kbd { margin-left: 0.2em; padding: 0 0.3em; border: 1px solid currentColor; border-radius: 0.25rem; font-size: 0.7rem; }
 .run-controls { border-top: 1px solid var(--line); padding-top: 0.55rem; }
 #stats { font-weight: 650; font-variant-numeric: tabular-nums; }
 .record-message, .history-badge { color: #1a6c39; font-weight: 600; }

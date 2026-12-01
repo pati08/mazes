@@ -226,6 +226,7 @@ document.addEventListener('keydown', (e) => {
     const dir = KEYMAP[e.code];
     if (dir || e.code === 'Space') e.preventDefault();
     if (dir) race.move(dir);
+    else if (e.code === 'Space' && !e.repeat) race.primaryAction();
     return;
   }
   if (!game) return;

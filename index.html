@@ -18,9 +18,15 @@
     </div>
   </header>
 
-  <main>
+  <main id="maze-area" tabindex="-1" aria-label="Maze">
     <canvas id="canvas"></canvas>
     <div id="race-cover" hidden><p id="race-cover-text"></p></div>
+    <div id="race-countdown" hidden aria-hidden="true">
+      <p id="race-countdown-label"></p>
+      <p id="race-countdown-number"></p>
+      <p id="race-countdown-detail"></p>
+      <div class="countdown-track"><div id="race-countdown-progress"></div></div>
+    </div>
   </main>
 
   <aside aria-label="Maze controls">
@@ -37,8 +43,8 @@
         <p>Code <strong id="room-code"></strong> <span id="race-players" class="dim"></span></p>
       </div>
       <div id="race-controls" hidden>
-        <button id="race-start" class="primary" disabled>Start race</button>
-        <button id="race-ready" class="primary" type="button" hidden>Ready for rematch</button>
+        <button id="race-start" class="primary" aria-keyshortcuts="Space" disabled>Start race <kbd aria-hidden="true">Space</kbd></button>
+        <button id="race-ready" class="primary" type="button" aria-keyshortcuts="Space" hidden><span id="race-ready-label">Ready for rematch</span> <kbd aria-hidden="true">Space</kbd></button>
         <button id="race-leave">Leave room</button>
       </div>
       <p id="race-status" role="status"></p>
@@ -62,7 +68,7 @@
           <button id="fit">Fit</button>
         </div>
       </div>
-      <p class="dim keyboard-hint">Arrow keys / WASD to move · Space for a new maze</p>
+      <p class="dim keyboard-hint">Arrow keys / WASD to move<span class="solo-shortcut"> · Space for a new maze</span></p>
     </section>
   </aside>
 </div>

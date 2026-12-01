@@ -1,6 +1,7 @@
 // Shared rule validation and authoritative race state (no browser dependencies).
 import { generateSquare, DIRS } from './maze.js';
 
+export const RACE_COUNTDOWN_MS = 3000;
 export const RACE_SIZES = { tiny: 6, mini: 10, small: 14, medium: 20, large: 28, huge: 40, giant: 56, mega: 80 };
 
 export function validateRules(rules) {
@@ -34,7 +35,7 @@ export function startRace(room, seed, now) {
   room.seed = seed;
   const n = RACE_SIZES[room.rules.size];
   room.model = generateSquare(n, n, seed);
-  room.revealAt = now + 3000;
+  room.revealAt = now + RACE_COUNTDOWN_MS;
   room.startAt = room.revealAt + room.rules.preview * 1000;
   room.endAt = room.rules.limit ? room.startAt + room.rules.limit * 1000 : null;
   room.phase = 'countdown';

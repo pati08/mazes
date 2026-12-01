@@ -1,5 +1,5 @@
 import { generateSquare } from './maze.js';
-import { RACE_SIZES } from './race-rules.js';
+import { RACE_COUNTDOWN_MS, RACE_SIZES } from './race-rules.js';
 
 const $ = selector => document.querySelector(selector);
 
@@ -120,6 +120,7 @@ export class RaceClient {
     $('#race-room').hidden = true;
     $('#race-rules').disabled = false;
     $('#race-cover').hidden = true;
+    $('#race-countdown').hidden = true;
     $('#canvas').style.visibility = '';
     $('#race-status').textContent = '';
     this.lockSolo(false);
@@ -146,9 +147,13 @@ export class RaceClient {
     $('#race-start').disabled = state.players.length !== 2;
     const ready = $('#race-ready');
     ready.hidden = state.phase !== 'finished' || state.players.length !== 2;
-    ready.textContent = me?.ready ? 'Cancel ready' : 'Ready for rematch';
+    $('#race-ready-label').textContent = me?.ready ? 'Cancel ready' : 'Ready for rematch';
     ready.classList.toggle('primary', !me?.ready);
-    if (joined) $('#race-setup').close();
+    if (joined && $('#race-setup').open) {
+      $('#race-setup').close();
+      // Don't leave Space focused on the button that would reopen the dialog.
+      $('#maze-area').focus({ preventScroll: true });
+    }
     this.error('');
     if (state.seed !== this.seed) {
       this.seed = state.seed;
@@ -173,20 +178,50 @@ export class RaceClient {
     if (this.state?.phase === 'racing') this.send({ type: 'move', dir });
   }
 
+  primaryAction() {
+    for (const id of ['race-start', 'race-ready']) {
+      const button = $(`#${id}`);
+      if (!button.hidden && !button.disabled) {
+        button.click();
+        return;
+      }
+    }
+  }
+
+  updateCountdown(state, now) {
+    const card = $('#race-countdown');
+    const phase = state?.phase;
+    const preview = phase === 'preview';
+    card.hidden = !preview && phase !== 'countdown';
+    if (card.hidden) return '';
+    const duration = preview ? state.startAt - state.revealAt : RACE_COUNTDOWN_MS;
+    const remaining = Math.max(0, (preview ? state.startAt : state.revealAt) - now);
+    const seconds = Math.ceil(remaining / 1000);
+    if (card.dataset.phase !== phase) {
+      card.dataset.phase = phase;
+      $('#race-countdown-label').textContent = preview ? 'Maze preview' : 'Get ready';
+      $('#race-countdown-detail').textContent = preview ? 'Plan your route' : 'Maze reveal in';
+    }
+    const number = $('#race-countdown-number');
+    if (number.textContent !== String(seconds)) number.textContent = seconds;
+    $('#race-countdown-progress').style.transform = `scaleX(${Math.min(1, remaining / duration)})`;
+    return preview ? `Preview — movement locked · ${seconds}s` : `Get ready · ${seconds}`;
+  }
+
   tick() {
     if (!this.active) return;
     const s = this.state;
     const now = this.serverAt + performance.now() - this.localAt;
+    const countdown = this.updateCountdown(s, now);
     let text = 'Connecting…';
     let covered = true;
     if (s) {
       const me = s.players.find(p => p.id === this.id);
       const opponent = s.players.find(p => p.id !== this.id);
       if (s.phase === 'lobby') text = s.players.length === 2 ? 'Both players joined. Host can start.' : 'Share the code with a friend.';
-      else if (s.phase === 'countdown') text = `Get ready · ${Math.max(0, Math.ceil((s.revealAt - now) / 1000))}`;
-      else if (s.phase === 'preview') {
-        text = `Preview — movement locked · ${Math.max(0, Math.ceil((s.startAt - now) / 1000))}s`;
-        covered = false;
+      else if (countdown) {
+        text = countdown;
+        covered = s.phase === 'countdown';
       } else if (s.phase === 'racing') {
         text = s.endAt ? `Race! ${Math.max(0, (s.endAt - now) / 1000).toFixed(1)}s left` : 'Race! Reach the green exit.';
         covered = false;
@@ -202,7 +237,7 @@ export class RaceClient {
       $('#msg').textContent = `orange: you · blue: friend${opponent ? ` (${opponent.moves} moves)` : ''}${me?.resets ? ` · ${me.resets} resets` : ''}`;
     }
     if ($('#race-status').textContent !== text) $('#race-status').textContent = text;
-    $('#race-cover-text').textContent = text;
+    $('#race-cover-text').textContent = countdown ? '' : text;
     $('#race-cover').hidden = !covered;
     $('#canvas').style.visibility = covered ? 'hidden' : '';
     for (const button of document.querySelectorAll('#dpad button')) button.disabled = s?.phase !== 'racing';

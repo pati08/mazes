@@ -61,11 +61,12 @@ date. Drag to pan, scroll to zoom, `fit` to re-centre.
 2. Share the six-character **join code**, not a game link. Your friend opens the
    same site, enters the code, and clicks **join**.
 3. The host can change settings using **Race rules** in the lobby. Once both players have joined, the
-   host clicks **start race**. Rules are locked for the race.
-4. Both get a three-second hidden-maze countdown, then an optional stationary
-   preview, then race on the exact same maze. Orange is you; blue is your friend.
+   host clicks **Start race** or presses **Space**. Rules are locked for the race.
+4. Both get a three-second hidden-maze countdown, then an optional preview with
+   its own countdown. Movement unlocks when racing starts on the same maze.
+   Orange is you; blue is your friend.
    First to the green exit wins.
-5. After the race, both players click **Ready for rematch**. The next countdown
+5. After the race, both players click **Ready for rematch** or press **Space**. The next countdown
    starts automatically with a fresh maze and the same rules, in the same room.
    You can cancel while waiting for your friend. Click **Leave room** to return to solo.
 
