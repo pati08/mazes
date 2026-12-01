@@ -37,8 +37,9 @@
         <p>Code <strong id="room-code"></strong> <span id="race-players" class="dim"></span></p>
       </div>
       <div id="race-controls" hidden>
-        <button id="race-start" disabled>Start race</button>
-        <button id="race-leave">Leave</button>
+        <button id="race-start" class="primary" disabled>Start race</button>
+        <button id="race-ready" class="primary" type="button" hidden>Ready for rematch</button>
+        <button id="race-leave">Leave room</button>
       </div>
       <p id="race-status" role="status"></p>
     </section>
@@ -88,7 +89,7 @@
         <label>time limit seconds <input id="race-limit" type="number" min="0" max="3600" step="1" value="0"></label>
         <p class="dim">Preview: 0 = none. Time limit: 0 = unlimited. Faultless resets on wall hits or backtracking; the race clock keeps running.</p>
       </fieldset>
-      <button id="race-create" class="primary">Create race</button>
+      <button id="race-create" class="primary">Create room</button>
       <p id="race-error" class="race-error" role="alert" hidden></p>
   </div>
 </dialog>

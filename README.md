@@ -57,14 +57,17 @@ date. Drag to pan, scroll to zoom, `fit` to re-centre.
 
 ## Racing
 
-1. Host chooses rules under **race a friend**, then clicks **create race**.
+1. Host chooses rules under **Race a friend**, then clicks **Create room**.
 2. Share the six-character **join code**, not a game link. Your friend opens the
    same site, enters the code, and clicks **join**.
 3. The host can change settings using **Race rules** in the lobby. Once both players have joined, the
    host clicks **start race**. Rules are locked for the race.
 4. Both get a three-second hidden-maze countdown, then an optional stationary
    preview, then race on the exact same maze. Orange is you; blue is your friend.
-   First to the green exit wins. Click **leave** to return to solo or make a new race.
+   First to the green exit wins.
+5. After the race, both players click **Ready for rematch**. The next countdown
+   starts automatically with a fresh maze and the same rules, in the same room.
+   You can cancel while waiting for your friend. Click **Leave room** to return to solo.
 
 Host rules: maze size, square/faultless mode, **preview seconds** (0 disables it,
 maximum 60), and **time limit seconds** (0 means unlimited, maximum 3600).
@@ -73,7 +76,8 @@ shared race clock. A time-limit expiry ends the race without a winner.
 
 The server generates the maze, validates movement, locks movement during preview,
 and decides the result; it does not trust client-reported positions or finishes.
-Leaving/disconnecting cancels an active race; if the host leaves, the room closes.
+Leaving/disconnecting cancels an active race. If the guest leaves, the host can
+invite someone with the same code; if the host leaves, the room closes.
 There is no reconnect/resume or matchmaking. Solo restart/new shortcuts are disabled
 inside a room. This is a minimal in-memory server, not a production anti-cheat or
 large-scale matchmaking service.

@@ -71,6 +71,80 @@ test('HTTP + real sockets: rooms, permissions, shared rules, disconnect cleanup'
   third.ws.close();
 });
 
+test('same room starts a fresh race only when both players are ready', async t => {
+  const { server, wss, rooms } = createRaceServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    for (const ws of wss.clients) ws.terminate();
+    await new Promise(resolve => server.close(resolve));
+  });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const url = origin.replace('http:', 'ws:') + '/race';
+  const host = await client(url, origin);
+  const guest = await client(url, origin);
+  const ids = await Promise.all([host, guest].map(async c => (await c.take(m => m.type === 'hello')).id));
+  const rules = { size: 'tiny', mode: 'faultless', preview: 2, limit: 10 };
+  const state = async (c, phase, check = () => true) =>
+    (await c.take(m => m.type === 'state' && m.state.phase === phase && check(m.state))).state;
+  host.send({ type: 'create', rules });
+  const { code } = await state(host, 'lobby');
+  guest.send({ type: 'join', code });
+  await state(host, 'lobby', s => s.players.length === 2);
+  const room = rooms.get(code);
+  const expire = async seed => {
+    // Advance the deadline without waiting through the countdown, preview and race.
+    room.endAt = Date.now() - 1;
+    room.startAt = room.endAt - rules.limit * 1000;
+    room.revealAt = room.startAt - rules.preview * 1000;
+    for (const c of [host, guest]) await state(c, 'finished', s => s.seed === seed);
+  };
+  const ready = (c, seed, value = true) => c.send({ type: 'ready', seed, ready: value });
+
+  host.send({ type: 'start' });
+  const first = await state(host, 'countdown');
+  await expire(first.seed);
+  host.send({ type: 'start' });
+  assert.match((await host.take(m => m.type === 'error')).message, /first race/);
+  ready(host, first.seed);
+  await state(guest, 'finished', s => s.players[0].ready && !s.players[1].ready);
+  ready(host, first.seed, false);
+  await state(guest, 'finished', s => s.players.every(p => !p.ready));
+  ready(guest, first.seed);
+  await state(host, 'finished', s => !s.players[0].ready && s.players[1].ready);
+  ready(host, first.seed);
+  const second = await state(host, 'countdown', s => s.seed !== first.seed);
+  assert.deepEqual(await state(guest, 'countdown', s => s.seed === second.seed), second);
+  assert.equal(second.code, code);
+  assert.deepEqual(second.rules, rules);
+  assert.equal(second.startAt - second.revealAt, rules.preview * 1000);
+  assert.equal(second.endAt - second.startAt, rules.limit * 1000);
+  for (const key of ['winner', 'reason', 'finishedAt']) assert.equal(second[key], undefined);
+  assert.deepEqual(second.players, ids.map(id => ({ id, x: 0, y: 0, moves: 0, resets: 0, ready: false })));
+
+  await expire(second.seed);
+  ready(guest, second.seed);
+  await state(host, 'finished', s => s.seed === second.seed && s.players[1].ready);
+  ready(host, first.seed); // a stale click must not count for this round
+  host.send({ type: 'rules', rules: { ...rules, limit: 20 } });
+  assert.match((await host.take(m => m.type === 'error')).message, /lobby rules/);
+  assert.equal(room.phase, 'finished');
+  assert.equal(room.players[0].ready, false);
+  ready(host, second.seed);
+  const third = await state(host, 'countdown', s => ![first.seed, second.seed].includes(s.seed));
+  assert.deepEqual(third.rules, rules);
+
+  await expire(third.seed);
+  ready(host, third.seed);
+  await state(guest, 'finished', s => s.seed === third.seed && s.players[0].ready);
+  guest.send({ type: 'leave' });
+  await state(host, 'finished', s => s.players.length === 1 && !s.players[0].ready);
+  guest.send({ type: 'join', code });
+  const lobby = await state(guest, 'lobby', s => s.players.length === 2 && s.players.every(p => !p.ready));
+  assert.equal(lobby.seed, undefined);
+  assert.deepEqual(lobby.rules, rules);
+});
+
 test('host leaving closes room for guest; foreign origins are rejected', async t => {
   const { server, wss, rooms } = createRaceServer();
   server.listen(0, '127.0.0.1');

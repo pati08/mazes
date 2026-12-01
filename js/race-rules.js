@@ -14,11 +14,23 @@ export function validateRules(rules) {
 }
 
 export function makePlayer(id) {
-  return { id, x: 0, y: 0, moves: 0, resets: 0, visited: new Set(['0,0']), lastMove: -Infinity };
+  return { id, x: 0, y: 0, moves: 0, resets: 0, visited: new Set(['0,0']), lastMove: -Infinity, ready: false };
+}
+
+export function resetRace(room) {
+  room.players = room.players.map(p => makePlayer(p.id));
+  Object.assign(room, {
+    phase: 'lobby', seed: undefined, model: undefined,
+    revealAt: undefined, startAt: undefined, endAt: undefined,
+    finishedAt: undefined, winner: undefined, reason: undefined,
+  });
 }
 
 export function startRace(room, seed, now) {
-  if (room.phase !== 'lobby' || room.players.length !== 2) throw new Error('Two players must be in the lobby.');
+  if (room.players.length !== 2) throw new Error('Two players are required.');
+  const rematch = room.phase === 'finished' && room.players.every(p => p.ready);
+  if (room.phase !== 'lobby' && !rematch) throw new Error('Wait until both players are ready for a rematch.');
+  resetRace(room);
   room.seed = seed;
   const n = RACE_SIZES[room.rules.size];
   room.model = generateSquare(n, n, seed);
@@ -74,6 +86,6 @@ export function snapshot(room, now) {
     seed: room.seed, revealAt: room.revealAt, startAt: room.startAt,
     endAt: room.endAt, finishedAt: room.finishedAt, winner: room.winner,
     reason: room.reason, serverNow: now,
-    players: room.players.map(({ id, x, y, moves, resets }) => ({ id, x, y, moves, resets })),
+    players: room.players.map(({ id, x, y, moves, resets, ready }) => ({ id, x, y, moves, resets, ready })),
   };
 }

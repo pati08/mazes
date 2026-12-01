@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { randomBytes, randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
-import { validateRules, makePlayer, startRace, advance, movePlayer, snapshot } from './js/race-rules.js';
+import { validateRules, makePlayer, resetRace, startRace, advance, movePlayer, snapshot } from './js/race-rules.js';
 
 const root = new URL('./', import.meta.url);
 const mime = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
@@ -53,6 +53,7 @@ export function createRaceServer() {
       rooms.delete(room.code);
     } else {
       room.players = room.players.filter(p => p.id !== ws.id);
+      for (const player of room.players) player.ready = false;
       if (room.phase !== 'lobby' && room.phase !== 'finished') {
         room.phase = 'finished';
         room.reason = 'Opponent disconnected — race cancelled.';
@@ -92,7 +93,8 @@ export function createRaceServer() {
             const code = typeof msg.code === 'string' ? msg.code.trim().toUpperCase() : '';
             room = rooms.get(code);
             if (!room) throw new Error('Room not found. Check the join code.');
-            if (room.phase !== 'lobby' || room.players.length >= 2) throw new Error('Room is full or the race has started.');
+            if (room.players.length >= 2 || !['lobby', 'finished'].includes(room.phase)) throw new Error('Room is full or the race has started.');
+            if (room.phase === 'finished') resetRace(room);
           }
           ws.room = room;
           room.players.push(makePlayer(ws.id));
@@ -107,7 +109,14 @@ export function createRaceServer() {
           room.rules = validateRules(msg.rules);
         } else if (msg.type === 'start') {
           if (ws.id !== room.host) throw new Error('Only the host can start.');
+          if (room.phase !== 'lobby') throw new Error('The host can only start the first race.');
           startRace(room, randomBytes(8).toString('hex'), now);
+        } else if (msg.type === 'ready') {
+          // Ignore late clicks from an earlier round or after an opponent leaves.
+          if (room.phase !== 'finished' || msg.seed !== room.seed || room.players.length !== 2) return;
+          if (typeof msg.ready !== 'boolean') throw new Error('Choose whether you are ready.');
+          room.players.find(p => p.id === ws.id).ready = msg.ready;
+          if (room.players.every(p => p.ready)) startRace(room, randomBytes(8).toString('hex'), now);
         } else if (msg.type === 'move') {
           movePlayer(room, room.players.find(p => p.id === ws.id), msg.dir, now);
         } else throw new Error('Unknown request.');

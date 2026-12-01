@@ -3,6 +3,13 @@ import { RACE_SIZES } from './race-rules.js';
 
 const $ = selector => document.querySelector(selector);
 
+function rematchStatus(me, opponent) {
+  if (!opponent) return 'Share the room code to invite a player.';
+  if (me?.ready) return 'Waiting for your friend to ready up.';
+  if (opponent.ready) return 'Your friend is ready for a rematch.';
+  return 'Ready up to race again with the same rules.';
+}
+
 export class RaceClient {
   constructor(renderer, onLeave, onFinish = () => {}) {
     this.renderer = renderer;
@@ -17,6 +24,12 @@ export class RaceClient {
       this.connect({ type: 'join', code: $('#join-code').value });
     };
     $('#race-start').onclick = () => this.send({ type: 'start' });
+    $('#race-ready').onclick = () => {
+      const s = this.state;
+      if (s?.phase !== 'finished' || s.players.length !== 2) return;
+      const me = s.players.find(p => p.id === this.id);
+      this.send({ type: 'ready', seed: s.seed, ready: !me.ready });
+    };
     $('#race-leave').onclick = () => this.leave();
     $('#race-rules').onchange = () => {
       if (this.state?.host === this.id && this.state.phase === 'lobby') this.send({ type: 'rules', rules: this.rules() });
@@ -89,6 +102,7 @@ export class RaceClient {
     $('#race-join button').disabled = locked;
     $('#race-leave').disabled = false;
     $('#race-controls').hidden = !locked;
+    $('#race-start').hidden = $('#race-ready').hidden = true;
     $('#race-panel').hidden = !locked;
     $('#open-race').textContent = locked ? 'Race rules' : 'Race a friend';
   }
@@ -127,17 +141,24 @@ export class RaceClient {
     $('#race-players').textContent = `${state.players.length}/2 players · ${state.host === this.id ? 'you host' : 'friend hosts'}`;
     $('#race-rules').disabled = state.host !== this.id || state.phase !== 'lobby';
     for (const key of ['size', 'mode', 'preview', 'limit']) $(`#race-${key}`).value = state.rules[key];
-    $('#race-start').hidden = state.host !== this.id;
-    $('#race-start').disabled = state.phase !== 'lobby' || state.players.length !== 2;
+    const me = state.players.find(p => p.id === this.id);
+    $('#race-start').hidden = state.host !== this.id || state.phase !== 'lobby';
+    $('#race-start').disabled = state.players.length !== 2;
+    const ready = $('#race-ready');
+    ready.hidden = state.phase !== 'finished' || state.players.length !== 2;
+    ready.textContent = me?.ready ? 'Cancel ready' : 'Ready for rematch';
+    ready.classList.toggle('primary', !me?.ready);
     if (joined) $('#race-setup').close();
     this.error('');
-    if (state.seed && state.seed !== this.seed) {
+    if (state.seed !== this.seed) {
       this.seed = state.seed;
-      const n = RACE_SIZES[state.rules.size];
-      this.renderer.setModel(generateSquare(n, n, state.seed));
       this.previous = null;
+      this.renderer.opponent = null;
+      if (state.seed) {
+        const n = RACE_SIZES[state.rules.size];
+        this.renderer.setModel(generateSquare(n, n, state.seed));
+      }
     }
-    const me = state.players.find(p => p.id === this.id);
     if (state.seed && me) {
       if (!this.previous || me.resets !== this.previous.resets) this.renderer.resetTrail(me);
       else if (me.x !== this.previous.x || me.y !== this.previous.y) this.renderer.setPlayer(me, false);
@@ -159,6 +180,8 @@ export class RaceClient {
     let text = 'Connecting…';
     let covered = true;
     if (s) {
+      const me = s.players.find(p => p.id === this.id);
+      const opponent = s.players.find(p => p.id !== this.id);
       if (s.phase === 'lobby') text = s.players.length === 2 ? 'Both players joined. Host can start.' : 'Share the code with a friend.';
       else if (s.phase === 'countdown') text = `Get ready · ${Math.max(0, Math.ceil((s.revealAt - now) / 1000))}`;
       else if (s.phase === 'preview') {
@@ -168,11 +191,11 @@ export class RaceClient {
         text = s.endAt ? `Race! ${Math.max(0, (s.endAt - now) / 1000).toFixed(1)}s left` : 'Race! Reach the green exit.';
         covered = false;
       } else {
-        text = s.winner ? `${s.winner === this.id ? 'You win!' : 'Your friend wins!'} Leave to play again.` : s.reason;
+        let result = s.reason;
+        if (s.winner) result = s.winner === this.id ? 'You win!' : 'Your friend wins!';
+        text = `${result} ${rematchStatus(me, opponent)}`;
         covered = !s.seed;
       }
-      const me = s.players.find(p => p.id === this.id);
-      const opponent = s.players.find(p => p.id !== this.id);
       const elapsed = s.startAt ? Math.max(0, ((s.finishedAt ?? now) - s.startAt) / 1000) : 0;
       $('#stats').textContent = `${me?.moves ?? 0} moves · ${elapsed.toFixed(1)}s`;
       $('#msg').hidden = false;

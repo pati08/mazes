@@ -65,6 +65,33 @@ test('server validates path, picks first finisher and freezes result', () => {
   assert.equal(snapshot(r, now).players[0].visited, undefined);
 });
 
+test('rematch resets a won race without changing the room or rules', () => {
+  const r = room({ mode: 'faultless', preview: 0 });
+  startRace(r, 'first', 0);
+  movePlayer(r, r.players[0], 'N', 3000);
+  let now = 3040;
+  for (const direction of solution(r.model)) {
+    assert.equal(movePlayer(r, r.players[0], direction, now), true);
+    now += 40;
+  }
+  assert.equal(r.winner, 'a');
+  r.players[0].ready = true;
+  assert.throws(() => startRace(r, 'second', now), /both players/);
+  r.players[1].ready = true;
+  const originalRules = r.rules;
+  const originalModel = r.model;
+  startRace(r, 'second', now);
+  assert.equal(r.code, 'ABC234');
+  assert.equal(r.host, 'a');
+  assert.equal(r.rules, originalRules);
+  assert.notDeepEqual(r.model.walls, originalModel.walls);
+  assert.equal(r.phase, 'countdown');
+  assert.equal(r.startAt, now + 3000);
+  assert.equal(r.endAt, null);
+  for (const key of ['winner', 'reason', 'finishedAt']) assert.equal(r[key], undefined);
+  assert.deepEqual(r.players, [makePlayer('a'), makePlayer('b')]);
+});
+
 test('faultless resets on walls and backtracking without restarting clock', () => {
   const r = room({ mode: 'faultless', preview: 0 });
   startRace(r, 'race', 0);
