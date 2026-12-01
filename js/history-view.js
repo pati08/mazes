@@ -36,18 +36,24 @@ function drawChart(runs, metric) {
   const points = runs.map(metric.value);
   const max = points.reduce((a, b) => Math.max(a, b), 0) || 1;
   const from = runs[0].at, to = runs.at(-1).at;
-  const x = run => from === to ? 298 : 72 + 452 * (run.at - from) / (to - from);
   const y = value => 142 - 124 * value / max;
   chart.replaceChildren();
   chart.setAttribute('aria-label', `${metric.label} over time, ${runs.length} solves. Latest: ${metric.format(points.at(-1))}.`);
-  for (const value of [max, 0]) {
-    svg(chart, 'line', { x1: 72, x2: 524, y1: y(value), y2: y(value), class: 'chart-grid' });
-    svg(chart, 'text', { x: 65, y: y(value) + 4, 'text-anchor': 'end' }, metric.format(value));
+  const ticks = [max, 0].map(value => svg(chart, 'text', {
+    y: y(value) + 4, 'text-anchor': 'end',
+  }, metric.format(value)));
+  // Size the left gutter for the rendered labels, including localized numbers and units.
+  const left = Math.max(72, Math.ceil(Math.max(...ticks.map(tick => tick.getComputedTextLength()))) + 20);
+  const right = chart.viewBox.baseVal.width - 16;
+  const x = run => from === to ? (left + right) / 2 : left + (right - left) * (run.at - from) / (to - from);
+  for (const [i, value] of [max, 0].entries()) {
+    ticks[i].setAttribute('x', left - 8);
+    svg(chart, 'line', { x1: left, x2: right, y1: y(value), y2: y(value), class: 'chart-grid' });
   }
-  if (from === to) svg(chart, 'text', { x: 298, y: 168, 'text-anchor': 'middle' }, shortDate.format(from));
+  if (from === to) svg(chart, 'text', { x: x(runs[0]), y: 168, 'text-anchor': 'middle' }, shortDate.format(from));
   else {
-    svg(chart, 'text', { x: 72, y: 168 }, shortDate.format(from));
-    svg(chart, 'text', { x: 524, y: 168, 'text-anchor': 'end' }, shortDate.format(to));
+    svg(chart, 'text', { x: left, y: 168 }, shortDate.format(from));
+    svg(chart, 'text', { x: right, y: 168, 'text-anchor': 'end' }, shortDate.format(to));
   }
   svg(chart, 'polyline', { points: runs.map((run, i) => `${x(run)},${y(points[i])}`).join(' '), class: 'chart-line' });
   for (const [i, run] of runs.entries()) {
@@ -128,8 +134,8 @@ export function attachHistory(history, sizes, currentRun) {
     size.value = current.category?.size ?? '';
     history.refresh();
     limit = 15;
+    dialog.showModal(); // SVG text can only be measured once the dialog is visible.
     render();
-    dialog.showModal();
   };
   for (const input of [kind, mode, size, metric]) input.onchange = () => { limit = 15; render(); };
   more.onclick = () => { limit += 15; render(); };
